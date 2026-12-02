@@ -3,28 +3,49 @@ name: Build REMIND ME APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "master" ]
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Java 17
+
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+
+      - name: Build APK
+        shell: bash
+        run: |
+          ROOT_DIR=$(find . -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' \
+            -printf '%h\n' | head -n 1)
+
+          if [ -z "$ROOT_DIR" ]; then
+            echo "Gradle project not found!"
+            find . -maxdepth 5 -type f
+            exit 1
+          fi
+
+          echo "Project: $ROOT_DIR"
+          cd "$ROOT_DIR"
+          gradle --no-daemon assembleDebug
+
+          echo "APK_PATH=$ROOT_DIR/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: REMIND-ME-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          path: ${{ env.APK_PATH }}
